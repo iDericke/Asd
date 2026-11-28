@@ -1,6 +1,8 @@
 package com.floatingcontainers.client;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
+import java.util.Set;
 
 import com.floatingcontainers.FloatingContainers;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -9,7 +11,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -25,8 +26,9 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.joml.Matrix4f;
 
 /**
- * Every container screen of the game (inventory, crafting table, furnace, anvil, villagers, modded ones...)
- * is shown as a floating panel in the world that faces the camera, and is used with the mouse cursor.
+ * Every screen the game opens inside a world (inventory, crafting table, furnace, anvil, villagers, pause menu,
+ * options, chat, books, signs, death screen, screens from other mods...) is shown as a floating panel in the
+ * world that faces the camera, and is used with the mouse cursor.
  *
  * <p>How it works: the real screen is created by the game as usual, but wrapped in a {@link WorldScreenHost}.
  * The real screen is drawn into an off-screen texture, the texture is drawn as a panel in the world, and the
@@ -36,6 +38,14 @@ import org.joml.Matrix4f;
 public final class WorldScreens {
     /** Set to false to get the normal 2D screens back. */
     public static final boolean ENABLED = true;
+
+    /**
+     * Screens that are never moved into the world (loading / connection screens, which have no world to show).
+     * To keep any other screen in 2D, for example the chat, add its class name here (e.g. "ChatScreen").
+     */
+    private static final Set<String> EXCLUDED = Set.of(
+            "ReceivingLevelScreen", "ProgressScreen", "GenericMessageScreen", "GenericWaitingScreen",
+            "ConnectScreen", "DisconnectedScreen", "TitleScreen", "LevelLoadingScreen", "OutOfMemoryScreen");
 
     /** Size of the virtual screen in GUI units (16:9), and the texture resolution multiplier. */
     public static final int VW = 480;
@@ -95,8 +105,58 @@ public final class WorldScreens {
             bypassOnce = false;
             return;
         }
-        if (next instanceof AbstractContainerScreen<?> acs && Minecraft.getInstance().level != null) {
-            event.setNewScreen(new WorldScreenHost(acs));
+        if (next == null || next instanceof WorldScreenHost) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        if (EXCLUDED.contains(next.getClass().getSimpleName())) return;
+
+        event.setNewScreen(new WorldScreenHost(next));
+    }
+
+    /**
+     * Screens with a blurred background re-bind the main framebuffer after the blur; this puts our
+     * off-screen target back so the rest of the screen is still drawn into the texture.
+     */
+    @SubscribeEvent
+    public static void onBackgroundRendered(ScreenEvent.BackgroundRendered event) {
+        if (!WorldScreenHost.rendering || target == null) return;
+        event.getGuiGraphics().flush();
+        target.bindWrite(true);
+    }
+
+    // The menu blur would blur the whole real world frame, so it is switched off while the screen is drawn.
+    private static boolean blurResolved = false;
+    private static Method blurGetter, optGet, optSet;
+
+    static Integer disableBlur(Minecraft mc) {
+        try {
+            if (!blurResolved) {
+                blurResolved = true;
+                blurGetter = mc.options.getClass().getMethod("menuBackgroundBlurriness");
+                Class<?> opt = blurGetter.getReturnType();
+                optGet = opt.getMethod("get");
+                optSet = opt.getMethod("set", Object.class);
+            }
+            if (blurGetter == null) return null;
+            Object option = blurGetter.invoke(mc.options);
+            Object value = optGet.invoke(option);
+            if (value instanceof Integer i && i > 0) {
+                optSet.invoke(option, 0);
+                return i;
+            }
+        } catch (Throwable t) {
+            blurGetter = null; // not available in this version: skip
+        }
+        return null;
+    }
+
+    static void restoreBlur(Minecraft mc, Integer old) {
+        if (old == null || blurGetter == null) return;
+        try {
+            optSet.invoke(blurGetter.invoke(mc.options), old);
+        } catch (Throwable ignored) {
+            // nothing to do
         }
     }
 

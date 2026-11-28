@@ -8,13 +8,12 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The screen the game actually opens. It draws nothing on the 2D screen: the real container screen
+ * The screen the game actually opens. It draws nothing on the 2D screen: the real screen
  * ({@link #inner}) is drawn into a texture and shown as a panel in the world (see {@link WorldScreens}).
  * All input is converted from "cursor over the panel" to the virtual screen's coordinates and forwarded.
  */
@@ -22,7 +21,10 @@ public final class WorldScreenHost extends Screen {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final double DEFAULT_DISTANCE = 1.8;
 
-    final AbstractContainerScreen<?> inner;
+    /** True while the real screen is being drawn into the texture. */
+    static volatile boolean rendering = false;
+
+    final Screen inner;
     /** Centre of the panel in the world (fixed when the screen opens). */
     final Vec3 anchor;
     private final double autoScale;
@@ -31,7 +33,7 @@ public final class WorldScreenHost extends Screen {
     private boolean handedOver = false;
     private double lastGx = -10000, lastGy = -10000;
 
-    public WorldScreenHost(AbstractContainerScreen<?> inner) {
+    public WorldScreenHost(Screen inner) {
         super(inner.getTitle());
         this.inner = inner;
 
@@ -78,7 +80,11 @@ public final class WorldScreenHost extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return inner.isPauseScreen();
+    }
+
+    public boolean isAllowedInPortal() {
+        return inner.isAllowedInPortal();
     }
 
     /** Nothing is drawn in 2D. */
@@ -97,6 +103,8 @@ public final class WorldScreenHost extends Screen {
 
         RenderTarget main = mc.getMainRenderTarget();
         Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        Integer oldBlur = WorldScreens.disableBlur(mc);
+        rendering = true;
         try {
             TextureTarget t = WorldScreens.target();
             t.setClearColor(0f, 0f, 0f, 0f);
@@ -114,6 +122,8 @@ public final class WorldScreenHost extends Screen {
             LOGGER.error(
                     "Could not draw a container screen into the world, using the normal screen instead", ex);
         } finally {
+            rendering = false;
+            WorldScreens.restoreBlur(mc, oldBlur);
             RenderSystem.setProjectionMatrix(savedProjection, VertexSorting.ORTHOGRAPHIC_Z);
             main.bindWrite(true);
         }

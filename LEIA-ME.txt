@@ -37,13 +37,14 @@ COMO GERAR O .JAR (sem instalar nada)
 Se ficar vermelho (erro), abra a execucao, copie o texto do erro e mande para o Claude.
 
 
-TODAS AS INTERFACES NO MUNDO (versao 1.2.0)
-- Qualquer tela de container do jogo (inventario, bancada, fornalha, bigorna, encantamento, aldeao, bau normal,
-  shulker, cavalo, funil... e telas de outros mods) agora abre como um painel flutuante virado para a camera.
+TODAS AS INTERFACES NO MUNDO (versao 1.3.0)
+- QUALQUER tela aberta dentro do mundo agora vira um painel flutuante virado para a camera: inventario, bancada,
+  fornalha, bigorna, encantamento, aldeao, bau, menu de pausa, opcoes, chat, avancos, livros, placas, tela de morte
+  e telas de outros mods. Ficam de fora so telas de carregamento/conexao/titulo (nao ha mundo para mostrar).
 - A tela real do jogo e usada por baixo (nada foi reescrito): ela e desenhada numa textura e mostrada no mundo.
-  Cliques, shift+clique, arrastar, roda do mouse, teclado (E, ESC, numeros, Q, digitar na bigorna) funcionam como sempre.
-- Use o cursor do mouse sobre o painel. Ctrl + roda do mouse = aumenta/diminui o painel.
+  Cliques, arrastar, roda do mouse e teclado funcionam como sempre.
+- Use o cursor do mouse sobre o painel (clicar fora do painel nao faz nada). Ctrl + roda do mouse = muda o tamanho.
 - Funciona com e sem o Dungeons Perspective.
-- Para voltar as telas 2D normais: WorldScreens.ENABLED = false (client/WorldScreens.java).
+- Para manter alguma tela no modo 2D normal (ex.: o chat), adicione o nome da classe em EXCLUDED
+  (client/WorldScreens.java), por exemplo "ChatScreen". Para desligar tudo: WorldScreens.ENABLED = false.
 - Se algo der errado ao desenhar, o mod volta sozinho para a tela normal e registra o erro no log.
-- Nao inclui menus como pausa, opcoes e chat (continuam normais).
