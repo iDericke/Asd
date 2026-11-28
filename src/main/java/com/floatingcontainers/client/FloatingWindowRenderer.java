@@ -53,9 +53,11 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         int hover = Integer.MIN_VALUE;
         boolean over = false;
         LocalPlayer player = mc.player;
+        IsoCompat.Aim aim = null;
         if (player != null) {
-            WindowGeometry.Hit hit = WindowGeometry.raycast(entity,
-                    player.getEyePosition(partialTick), player.getViewVector(partialTick), 5.0);
+            IsoCompat.captureProjection();
+            aim = IsoCompat.aim(mc, partialTick);
+            WindowGeometry.Hit hit = aim.raycast(entity);
             if (hit != null) {
                 hover = hit.target();
                 over = true;
@@ -67,8 +69,14 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         int selected = entity.getSelected();
 
         ps.pushPose();
-        ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
-        ps.mulPose(Axis.XP.rotationDegrees(-WindowGeometry.TILT));
+        IsoCompat.Billboard billboard = aim != null ? aim.billboard() : null;
+        if (billboard != null) {
+            // isometric camera: the window always faces the camera
+            ps.mulPose(billboard.rotation());
+        } else {
+            ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
+            ps.mulPose(Axis.XP.rotationDegrees(-WindowGeometry.TILT));
+        }
         float scale = entity.getRenderScale();
         ps.scale(scale, scale, scale);
 

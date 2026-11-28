@@ -15,6 +15,12 @@ COMO USAR NO JOGO
 - Ao mirar na janela ela cresce um pouco; ao tirar a mira volta ao normal.
 - A janela fica inclinada (visao isometrica). Para mudar o angulo: TILT em WindowGeometry.java.
 
+COMPATIVEL COM "DUNGEONS PERSPECTIVE" (dungeons_iso, camera isometrica)
+- Com o mod instalado e a visao isometrica LIGADA, a janela vira sempre para a camera (fica de frente pra voce).
+- A mira passa a ser o CURSOR do mouse (nao mais o centro da tela): passe o cursor sobre um slot/botao e clique.
+- Com a visao isometrica desligada (ou sem o mod), tudo funciona como antes (janela inclinada, mira no centro).
+- Nao precisa de nenhuma dependencia extra para compilar: o outro mod so e lido em tempo de execucao.
+
 COMO GERAR O .JAR (sem instalar nada)
 1. Crie uma conta gratis em https://github.com
 2. Clique em "New repository", de um nome (ex: floating-containers), deixe Public, e crie.

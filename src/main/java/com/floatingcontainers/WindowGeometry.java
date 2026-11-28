@@ -43,29 +43,42 @@ public final class WindowGeometry {
         return height(rows) / 2 - PAD - HEADER / 2;
     }
 
-    /** Returns what the player is looking at on the window, or null if the ray misses the panel. */
-    public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist) {
-        double theta = Math.toRadians(w.getYRot());
+    /** The three world-space axes of the panel: "right", "up" and the normal (pointing towards the viewer). */
+    public record Basis(Vec3 right, Vec3 up, Vec3 normal) {}
+
+    /** Basis of the classic window: faces the horizontal direction of its yaw and leans back by TILT. */
+    public static Basis fixedBasis(float yRotDegrees) {
+        double theta = Math.toRadians(yRotDegrees);
         double phi = Math.toRadians(TILT);
         double hx0 = Math.sin(theta), hz0 = Math.cos(theta); // horizontal direction towards the viewer
-        double rx = Math.cos(theta), rz = -Math.sin(theta);  // panel "right" vector
-        // panel normal (towards the viewer, tilted up) and panel "up" vector (leans back)
-        double nx = hx0 * Math.cos(phi), ny = Math.sin(phi), nz = hz0 * Math.cos(phi);
-        double ux = -hx0 * Math.sin(phi), uy = Math.cos(phi), uz = -hz0 * Math.sin(phi);
+        return new Basis(
+                new Vec3(Math.cos(theta), 0, -Math.sin(theta)),
+                new Vec3(-hx0 * Math.sin(phi), Math.cos(phi), -hz0 * Math.sin(phi)),
+                new Vec3(hx0 * Math.cos(phi), Math.sin(phi), hz0 * Math.cos(phi)));
+    }
 
-        double den = look.x * nx + look.y * ny + look.z * nz;
+    /** Returns what the player is looking at on the window, or null if the ray misses the panel. */
+    public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist) {
+        return raycast(w, eye, look, maxDist, fixedBasis(w.getYRot()));
+    }
+
+    /** Same, with an explicit panel orientation (used when the window is turned towards the camera). */
+    public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist, Basis basis) {
+        Vec3 r = basis.right(), u = basis.up(), n = basis.normal();
+
+        double den = look.dot(n);
         if (den > -1.0E-4) return null; // looking at the back or parallel
 
         Vec3 c = w.position();
-        double t = ((c.x - eye.x) * nx + (c.y - eye.y) * ny + (c.z - eye.z) * nz) / den;
+        double t = ((c.x - eye.x) * n.x + (c.y - eye.y) * n.y + (c.z - eye.z) * n.z) / den;
         if (t < 0 || t > maxDist) return null;
 
         double hx = eye.x + look.x * t - c.x;
         double hy = eye.y + look.y * t - c.y;
         double hz = eye.z + look.z * t - c.z;
         double s = w.getRenderScale();
-        double lx = (hx * rx + hz * rz) / s;
-        double ly = (hx * ux + hy * uy + hz * uz) / s;
+        double lx = (hx * r.x + hy * r.y + hz * r.z) / s;
+        double ly = (hx * u.x + hy * u.y + hz * u.z) / s;
 
         int rows = w.getRows();
         float W = width(), H = height(rows);

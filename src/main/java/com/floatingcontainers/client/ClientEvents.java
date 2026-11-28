@@ -9,7 +9,6 @@ import com.floatingcontainers.network.ScalePayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -38,13 +37,12 @@ public class ClientEvents {
             if (player == null || mc.level == null || mc.screen != null) return;
             if (event.getScrollDeltaY() == 0) return;
 
-            Vec3 eye = player.getEyePosition();
-            Vec3 look = player.getLookAngle();
+            IsoCompat.Aim aim = IsoCompat.aim(mc, 1.0f);
             FloatingWindowEntity bestWindow = null;
             double bestDist = Double.MAX_VALUE;
             for (FloatingWindowEntity w : mc.level.getEntitiesOfClass(
                     FloatingWindowEntity.class, player.getBoundingBox().inflate(8.0))) {
-                WindowGeometry.Hit hit = WindowGeometry.raycast(w, eye, look, 5.0);
+                WindowGeometry.Hit hit = aim.raycast(w);
                 if (hit != null && hit.distance() < bestDist) {
                     bestDist = hit.distance();
                     bestWindow = w;
@@ -65,14 +63,13 @@ public class ClientEvents {
             LocalPlayer player = mc.player;
             if (player == null || mc.level == null || mc.screen != null) return;
 
-            Vec3 eye = player.getEyePosition();
-            Vec3 look = player.getLookAngle();
+            IsoCompat.Aim aim = IsoCompat.aim(mc, 1.0f);
 
             FloatingWindowEntity bestWindow = null;
             WindowGeometry.Hit best = null;
             for (FloatingWindowEntity w : mc.level.getEntitiesOfClass(
                     FloatingWindowEntity.class, player.getBoundingBox().inflate(8.0))) {
-                WindowGeometry.Hit hit = WindowGeometry.raycast(w, eye, look, 5.0);
+                WindowGeometry.Hit hit = aim.raycast(w);
                 if (hit != null && (best == null || hit.distance() < best.distance())) {
                     best = hit;
                     bestWindow = w;
