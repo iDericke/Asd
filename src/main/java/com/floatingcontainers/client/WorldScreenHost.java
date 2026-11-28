@@ -83,10 +83,6 @@ public final class WorldScreenHost extends Screen {
         return inner.isPauseScreen();
     }
 
-    public boolean isAllowedInPortal() {
-        return inner.isAllowedInPortal();
-    }
-
     /** Nothing is drawn in 2D. */
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
