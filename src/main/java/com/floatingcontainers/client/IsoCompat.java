@@ -68,7 +68,7 @@ public final class IsoCompat {
 
         /** What this ray hits on the given window, or null. */
         public WindowGeometry.Hit raycast(FloatingWindowEntity w) {
-            Vec3 center = billboard != null ? w.position().add(0.0, ISO_LIFT, 0.0) : w.position();
+            Vec3 center = billboard != null ? w.anchor().add(0.0, ISO_LIFT, 0.0) : w.anchor();
             return WindowGeometry.raycast(w, origin, dir, maxDist, basisFor(w), center);
         }
     }

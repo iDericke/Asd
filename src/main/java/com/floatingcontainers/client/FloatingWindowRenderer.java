@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 
 public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity> {
     private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
-    private static final String[] LABELS = {"Az", "\u2193", "\u2191", "x"};
+    private static final String[] LABELS = {"Az", "\u2193", "\u2191", "M", "x"};
 
     public FloatingWindowRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -57,6 +57,9 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         if (player != null) {
             IsoCompat.captureProjection();
             aim = IsoCompat.aim(mc, partialTick);
+            if (WindowMover.isMoving(entity)) {
+                WindowMover.update(entity, aim, player);
+            }
             WindowGeometry.Hit hit = aim.raycast(entity);
             if (hit != null) {
                 hover = hit.target();
@@ -69,6 +72,13 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         int selected = entity.getSelected();
 
         ps.pushPose();
+        if (entity.clientMovePos != null) {
+            // being dragged: shift from where the entity is drawn to where the cursor holds it
+            double cx = net.minecraft.util.Mth.lerp(partialTick, entity.xo, entity.getX());
+            double cy = net.minecraft.util.Mth.lerp(partialTick, entity.yo, entity.getY());
+            double cz = net.minecraft.util.Mth.lerp(partialTick, entity.zo, entity.getZ());
+            ps.translate(entity.clientMovePos.x - cx, entity.clientMovePos.y - cy, entity.clientMovePos.z - cz);
+        }
         IsoCompat.Billboard billboard = aim != null ? aim.billboard() : null;
         if (billboard != null) {
             // isometric camera: the window always faces the camera

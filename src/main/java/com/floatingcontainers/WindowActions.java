@@ -39,6 +39,21 @@ public final class WindowActions {
     }
 
 
+    /** The player placed the window somewhere else. Only accepted close to the player. */
+    public static void move(ServerPlayer player, int entityId, double x, double y, double z) {
+        Entity e = player.level().getEntity(entityId);
+        if (!(e instanceof FloatingWindowEntity w) || player.distanceToSqr(w) > 100.0) {
+            return;
+        }
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+            return;
+        }
+        if (player.getEyePosition().distanceToSqr(x, y, z) > 81.0) { // at most 9 blocks from the player
+            return;
+        }
+        w.setPos(x, y, z);
+    }
+
     public static void click(ServerPlayer player, int entityId, int target, int button, boolean shift) {
         Entity e = player.level().getEntity(entityId);
         if (!(e instanceof FloatingWindowEntity w) || player.distanceToSqr(w) > 64.0) {
@@ -59,7 +74,7 @@ public final class WindowActions {
                 case 0 -> sort(c);
                 case 1 -> takeAll(player, c, shift);
                 case 2 -> storeAll(player, c, shift);
-                case 3 -> {
+                case WindowGeometry.BTN_CLOSE -> {
                     w.discard();
                     return;
                 }

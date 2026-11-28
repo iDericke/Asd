@@ -3,6 +3,7 @@ package com.floatingcontainers;
 import com.floatingcontainers.client.ClientPayloadHandler;
 import com.floatingcontainers.network.ClickPayload;
 import com.floatingcontainers.network.ContentsPayload;
+import com.floatingcontainers.network.MovePayload;
 import com.floatingcontainers.network.ScalePayload;
 
 import net.minecraft.core.BlockPos;
@@ -51,6 +52,7 @@ public class FloatingContainers {
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(ClickPayload.TYPE, ClickPayload.STREAM_CODEC, ClickPayload::handle);
+        registrar.playToServer(MovePayload.TYPE, MovePayload.STREAM_CODEC, MovePayload::handle);
         registrar.playToServer(ScalePayload.TYPE, ScalePayload.STREAM_CODEC, ScalePayload::handle);
         registrar.playToClient(ContentsPayload.TYPE, ContentsPayload.STREAM_CODEC, ClientPayloadHandler::handleContents);
     }

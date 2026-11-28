@@ -8,9 +8,11 @@ COMO USAR NO JOGO
     Botao direito         : pega o item da janela para a mao / coloca o item da mao no slot
     Shift + clique        : move o item do slot para o seu inventario (ou da mao para o slot vazio)
 - Botoes no topo da janela:
-    Az : organiza    ↓ : pega tudo    ↑ : guarda tudo    x : fecha
+    Az : organiza    ↓ : pega tudo    ↑ : guarda tudo    M : move a janela    x : fecha
     (com Shift: so move itens que o destino ja tem)
 - Agachar + clique direito no bau de novo tambem fecha a janela.
+- Botao M (mover): clique nele e a janela passa a seguir o mouse. Clique esquerdo = solta no lugar novo;
+  clique direito = cancela. A janela nao se afasta mais de ~6 blocos de voce.
 - Roda do mouse sobre a janela: aumenta/diminui o tamanho (o tamanho fica salvo para as proximas janelas).
 - Ao mirar na janela ela cresce um pouco; ao tirar a mira volta ao normal.
 - A janela fica inclinada (visao isometrica). Para mudar o angulo: TILT em WindowGeometry.java.

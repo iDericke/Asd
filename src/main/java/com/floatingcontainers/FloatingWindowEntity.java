@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The floating inventory window. Draws nothing itself: the renderer does it on the client. */
@@ -39,6 +40,9 @@ public class FloatingWindowEntity extends Entity {
 
     /** Client only: copy of the container contents, sent by the server. */
     public List<ItemStack> clientItems = new ArrayList<>();
+
+    /** Client only: where the window is being dragged to while the player is moving it (null = not moving). */
+    public Vec3 clientMovePos = null;
 
     private int age;
 
@@ -91,6 +95,11 @@ public class FloatingWindowEntity extends Entity {
     /** Size actually used to draw and to aim (includes the hover enlargement). */
     public float getRenderScale() {
         return getWindowScale() * (1.0f + HOVER_BOOST * hoverAnim);
+    }
+
+    /** Where the window is drawn and aimed at (the drag position while it is being moved). */
+    public Vec3 anchor() {
+        return clientMovePos != null ? clientMovePos : position();
     }
 
     public Container getContainer() {

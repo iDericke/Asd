@@ -11,7 +11,9 @@ public final class WindowGeometry {
     public static final float BTN = 0.16f;
     /** How much the window leans back, in degrees (0 = vertical wall, 90 = lying flat). */
     public static final float TILT = 30.0f;
-    public static final int BUTTONS = 4; // 0 = sort, 1 = take all, 2 = store all, 3 = close
+    public static final int BUTTONS = 5; // 0 = sort, 1 = take all, 2 = store all, 3 = move (client only), 4 = close
+    public static final int BTN_MOVE = 3;
+    public static final int BTN_CLOSE = 4;
     /** The ray hit the panel but not a slot or button. */
     public static final int NONE = Integer.MAX_VALUE;
 
@@ -64,7 +66,7 @@ public final class WindowGeometry {
 
     /** Same, with an explicit panel orientation (used when the window is turned towards the camera). */
     public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist, Basis basis) {
-        return raycast(w, eye, look, maxDist, basis, w.position());
+        return raycast(w, eye, look, maxDist, basis, w.anchor());
     }
 
     /** Same, with the panel centre given explicitly (the camera-facing window is lifted above the entity). */

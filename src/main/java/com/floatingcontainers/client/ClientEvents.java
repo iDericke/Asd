@@ -63,6 +63,25 @@ public class ClientEvents {
             LocalPlayer player = mc.player;
             if (player == null || mc.level == null || mc.screen != null) return;
 
+            WindowMover.validate(mc);
+            if (WindowMover.isMoving()) {
+                // a window is being moved: left click drops it, right click cancels
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                if (WindowMover.justStarted()) return;
+                if (mc.level.getEntity(WindowMover.movingId) instanceof FloatingWindowEntity mw) {
+                    if (event.isAttack()) {
+                        WindowMover.place(mw);
+                    } else {
+                        WindowMover.cancel(mw);
+                    }
+                } else {
+                    WindowMover.movingId = -1;
+                }
+                lastClick = Util.getMillis();
+                return;
+            }
+
             IsoCompat.Aim aim = IsoCompat.aim(mc, 1.0f);
 
             FloatingWindowEntity bestWindow = null;
@@ -83,6 +102,14 @@ public class ClientEvents {
             long now = Util.getMillis();
             if (now - lastClick < 120) return;
             lastClick = now;
+
+            if (best.target() == -(WindowGeometry.BTN_MOVE + 1)) {
+                // "move" button: handled on the client only
+                if (event.isAttack()) {
+                    WindowMover.start(bestWindow, aim);
+                }
+                return;
+            }
 
             if (best.target() != WindowGeometry.NONE) {
                 PacketDistributor.sendToServer(new ClickPayload(
