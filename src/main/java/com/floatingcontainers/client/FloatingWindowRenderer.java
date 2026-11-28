@@ -61,7 +61,7 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
 
-        VertexConsumer vc = buffer.getBuffer(RenderType.leash());
+        VertexConsumer vc = buffer.getBuffer(RenderType.gui());
 
         // frame and background
         rect(ps, vc, -W / 2 - 0.015f, -H / 2 - 0.015f, W / 2 + 0.015f, H / 2 + 0.015f, -0.004f, 0xFF2B2B2B);
@@ -135,10 +135,15 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
     private static void rect(PoseStack ps, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int argb) {
         Matrix4f m = ps.last().pose();
         int a = argb >>> 24 & 255, r = argb >>> 16 & 255, g = argb >>> 8 & 255, b = argb & 255;
-        int light = LightTexture.FULL_BRIGHT;
-        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a).setLight(light);
-        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a).setLight(light);
-        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a).setLight(light);
-        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a).setLight(light);
+        // front side
+        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a);
+        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a);
+        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a);
+        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a);
+        // back side (opposite winding, so it is visible from behind too)
+        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a);
+        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a);
+        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a);
+        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a);
     }
 }

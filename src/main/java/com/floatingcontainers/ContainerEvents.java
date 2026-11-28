@@ -38,11 +38,12 @@ public class ContainerEvents {
             return;
         }
         ServerLevel serverLevel = (ServerLevel) level;
+        BlockPos key = FloatingContainers.containerKey(level, pos);
 
         // If this container already has a window, close it instead (toggle).
         var existing = serverLevel.getEntitiesOfClass(FloatingWindowEntity.class,
                 new AABB(pos).inflate(16),
-                w -> container.equals(w.getContainer()));
+                w -> FloatingContainers.containerKey(level, w.getContainerPos()).equals(key));
         if (!existing.isEmpty()) {
             existing.forEach(FloatingWindowEntity::discard);
             return;
