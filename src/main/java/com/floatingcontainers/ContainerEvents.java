@@ -56,6 +56,7 @@ public class ContainerEvents {
         FloatingWindowEntity window = new FloatingWindowEntity(FloatingContainers.WINDOW.get(), serverLevel);
         window.setPos(spot.x, spot.y, spot.z);
         window.setYRot(yaw);
+        window.setWindowScale(WindowActions.lastScale(player));
         window.setContainerPos(pos.immutable());
         window.setRows(Math.max(1, container.getContainerSize() / 9));
         serverLevel.addFreshEntity(window);

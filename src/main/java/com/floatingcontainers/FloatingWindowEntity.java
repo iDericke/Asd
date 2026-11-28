@@ -27,6 +27,16 @@ public class FloatingWindowEntity extends Entity {
     private static final EntityDataAccessor<Integer> DATA_SELECTED =
             SynchedEntityData.defineId(FloatingWindowEntity.class, EntityDataSerializers.INT);
 
+    private static final EntityDataAccessor<Float> DATA_SCALE =
+            SynchedEntityData.defineId(FloatingWindowEntity.class, EntityDataSerializers.FLOAT);
+
+    public static final float MIN_SCALE = 0.5f;
+    public static final float MAX_SCALE = 2.5f;
+    public static final float HOVER_BOOST = 0.3f;
+
+    /** Client only: 0 = normal size, 1 = fully enlarged because the player is pointing at the window. */
+    public float hoverAnim = 0.0f;
+
     /** Client only: copy of the container contents, sent by the server. */
     public List<ItemStack> clientItems = new ArrayList<>();
 
@@ -43,6 +53,7 @@ public class FloatingWindowEntity extends Entity {
         builder.define(DATA_POS, BlockPos.ZERO);
         builder.define(DATA_ROWS, 3);
         builder.define(DATA_SELECTED, -1);
+        builder.define(DATA_SCALE, 1.0f);
     }
 
     public BlockPos getContainerPos() {
@@ -67,6 +78,19 @@ public class FloatingWindowEntity extends Entity {
 
     public void setSelected(int slot) {
         this.entityData.set(DATA_SELECTED, slot);
+    }
+
+    public float getWindowScale() {
+        return this.entityData.get(DATA_SCALE);
+    }
+
+    public void setWindowScale(float scale) {
+        this.entityData.set(DATA_SCALE, Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale)));
+    }
+
+    /** Size actually used to draw and to aim (includes the hover enlargement). */
+    public float getRenderScale() {
+        return getWindowScale() * (1.0f + HOVER_BOOST * hoverAnim);
     }
 
     public Container getContainer() {

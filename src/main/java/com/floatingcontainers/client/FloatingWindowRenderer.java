@@ -25,6 +25,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity> {
+    private static final ResourceLocation WHITE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
     private static final String[] LABELS = {"Az", "\u2193", "\u2191", "x"};
 
     public FloatingWindowRenderer(EntityRendererProvider.Context context) {
@@ -50,21 +51,31 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         float H = WindowGeometry.height(rows);
 
         int hover = Integer.MIN_VALUE;
+        boolean over = false;
         LocalPlayer player = mc.player;
         if (player != null) {
             WindowGeometry.Hit hit = WindowGeometry.raycast(entity,
                     player.getEyePosition(partialTick), player.getViewVector(partialTick), 5.0);
-            if (hit != null) hover = hit.target();
+            if (hit != null) {
+                hover = hit.target();
+                over = true;
+            }
         }
+        // smooth enlargement while the player points at the window
+        entity.hoverAnim += ((over ? 1.0f : 0.0f) - entity.hoverAnim) * 0.25f;
+        if (Math.abs(entity.hoverAnim - (over ? 1.0f : 0.0f)) < 0.01f) entity.hoverAnim = over ? 1.0f : 0.0f;
         int selected = entity.getSelected();
 
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
+        ps.mulPose(Axis.XP.rotationDegrees(-WindowGeometry.TILT));
+        float scale = entity.getRenderScale();
+        ps.scale(scale, scale, scale);
 
-        VertexConsumer vc = buffer.getBuffer(RenderType.gui());
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(WHITE));
 
         // frame and background
-        rect(ps, vc, -W / 2 - 0.015f, -H / 2 - 0.015f, W / 2 + 0.015f, H / 2 + 0.015f, -0.004f, 0xFF2B2B2B);
+        rect(ps, vc, -W / 2 - 0.015f, -H / 2 - 0.015f, W / 2 + 0.015f, H / 2 + 0.015f, -0.008f, 0xFF2B2B2B);
         rect(ps, vc, -W / 2, -H / 2, W / 2, H / 2, 0.0f, 0xFFC6C6C6);
 
         // buttons
@@ -72,7 +83,7 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         for (int b = 0; b < WindowGeometry.BUTTONS; b++) {
             float bx = WindowGeometry.buttonX(b);
             int color = hover == -(b + 1) ? 0xFFA8A8FF : 0xFF6E6E6E;
-            rect(ps, vc, bx - WindowGeometry.BTN / 2, by - 0.07f, bx + WindowGeometry.BTN / 2, by + 0.07f, 0.003f, color);
+            rect(ps, vc, bx - WindowGeometry.BTN / 2, by - 0.07f, bx + WindowGeometry.BTN / 2, by + 0.07f, 0.008f, color);
         }
 
         // slots
@@ -81,13 +92,13 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
             float sx = WindowGeometry.slotX(i);
             float sy = WindowGeometry.slotY(i, rows);
             int color = i == selected ? 0xFF55CC55 : (i == hover ? 0xFFB4B4FF : 0xFF8B8B8B);
-            rect(ps, vc, sx - half, sy - half, sx + half, sy + half, 0.003f, color);
+            rect(ps, vc, sx - half, sy - half, sx + half, sy + half, 0.008f, color);
         }
 
         // button labels
         Font font = mc.font;
         for (int b = 0; b < WindowGeometry.BUTTONS; b++) {
-            drawText(ps, buffer, font, LABELS[b], WindowGeometry.buttonX(b), by, 0.02f, 0.0085f, true, 0xFFFFFFFF);
+            drawText(ps, buffer, font, LABELS[b], WindowGeometry.buttonX(b), by, 0.025f, 0.0085f, true, 0xFFFFFFFF);
         }
 
         // items and counts
@@ -133,17 +144,22 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
     }
 
     private static void rect(PoseStack ps, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int argb) {
-        Matrix4f m = ps.last().pose();
+        PoseStack.Pose pose = ps.last();
+        Matrix4f m = pose.pose();
         int a = argb >>> 24 & 255, r = argb >>> 16 & 255, g = argb >>> 8 & 255, b = argb & 255;
-        // front side
-        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a);
-        // back side (opposite winding, so it is visible from behind too)
-        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a);
-        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a);
-        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a);
+        vertex(vc, pose, m, x0, y0, z, r, g, b, a);
+        vertex(vc, pose, m, x1, y0, z, r, g, b, a);
+        vertex(vc, pose, m, x1, y1, z, r, g, b, a);
+        vertex(vc, pose, m, x0, y1, z, r, g, b, a);
+    }
+
+    private static void vertex(VertexConsumer vc, PoseStack.Pose pose, Matrix4f m,
+                               float x, float y, float z, int r, int g, int b, int a) {
+        vc.addVertex(m, x, y, z)
+                .setColor(r, g, b, a)
+                .setUv(0.5f, 0.5f)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(pose, 0.0f, 0.0f, 1.0f);
     }
 }

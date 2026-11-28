@@ -4,6 +4,7 @@ import com.floatingcontainers.FloatingContainers;
 import com.floatingcontainers.FloatingWindowEntity;
 import com.floatingcontainers.WindowGeometry;
 import com.floatingcontainers.network.ClickPayload;
+import com.floatingcontainers.network.ScalePayload;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,32 @@ public class ClientEvents {
 
     @EventBusSubscriber(modid = FloatingContainers.MODID, value = Dist.CLIENT)
     public static class GameBus {
+        /** Mouse wheel while pointing at a window changes its size (instead of changing the hotbar slot). */
+        @SubscribeEvent
+        public static void onScroll(InputEvent.MouseScrollingEvent event) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player == null || mc.level == null || mc.screen != null) return;
+            if (event.getScrollDeltaY() == 0) return;
+
+            Vec3 eye = player.getEyePosition();
+            Vec3 look = player.getLookAngle();
+            FloatingWindowEntity bestWindow = null;
+            double bestDist = Double.MAX_VALUE;
+            for (FloatingWindowEntity w : mc.level.getEntitiesOfClass(
+                    FloatingWindowEntity.class, player.getBoundingBox().inflate(8.0))) {
+                WindowGeometry.Hit hit = WindowGeometry.raycast(w, eye, look, 5.0);
+                if (hit != null && hit.distance() < bestDist) {
+                    bestDist = hit.distance();
+                    bestWindow = w;
+                }
+            }
+            if (bestWindow == null) return;
+
+            event.setCanceled(true);
+            PacketDistributor.sendToServer(new ScalePayload(bestWindow.getId(), event.getScrollDeltaY() > 0 ? 1 : -1));
+        }
+
         /** Clicking (attack or use key) while looking at a window sends the click to the server. */
         @SubscribeEvent
         public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {

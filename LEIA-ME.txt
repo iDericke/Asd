@@ -11,6 +11,9 @@ COMO USAR NO JOGO
     Az : organiza    ↓ : pega tudo    ↑ : guarda tudo    x : fecha
     (com Shift: so move itens que o destino ja tem)
 - Agachar + clique direito no bau de novo tambem fecha a janela.
+- Roda do mouse sobre a janela: aumenta/diminui o tamanho (o tamanho fica salvo para as proximas janelas).
+- Ao mirar na janela ela cresce um pouco; ao tirar a mira volta ao normal.
+- A janela fica inclinada (visao isometrica). Para mudar o angulo: TILT em WindowGeometry.java.
 
 COMO GERAR O .JAR (sem instalar nada)
 1. Crie uma conta gratis em https://github.com

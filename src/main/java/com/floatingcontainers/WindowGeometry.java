@@ -9,6 +9,8 @@ public final class WindowGeometry {
     public static final float PAD = 0.06f;
     public static final float HEADER = 0.17f;
     public static final float BTN = 0.16f;
+    /** How much the window leans back, in degrees (0 = vertical wall, 90 = lying flat). */
+    public static final float TILT = 30.0f;
     public static final int BUTTONS = 4; // 0 = sort, 1 = take all, 2 = store all, 3 = close
     /** The ray hit the panel but not a slot or button. */
     public static final int NONE = Integer.MAX_VALUE;
@@ -44,21 +46,26 @@ public final class WindowGeometry {
     /** Returns what the player is looking at on the window, or null if the ray misses the panel. */
     public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist) {
         double theta = Math.toRadians(w.getYRot());
-        double nx = Math.sin(theta), nz = Math.cos(theta); // normal (points to the viewer)
-        double rx = Math.cos(theta), rz = -Math.sin(theta); // panel "right" vector
+        double phi = Math.toRadians(TILT);
+        double hx0 = Math.sin(theta), hz0 = Math.cos(theta); // horizontal direction towards the viewer
+        double rx = Math.cos(theta), rz = -Math.sin(theta);  // panel "right" vector
+        // panel normal (towards the viewer, tilted up) and panel "up" vector (leans back)
+        double nx = hx0 * Math.cos(phi), ny = Math.sin(phi), nz = hz0 * Math.cos(phi);
+        double ux = -hx0 * Math.sin(phi), uy = Math.cos(phi), uz = -hz0 * Math.sin(phi);
 
-        double den = look.x * nx + look.z * nz;
+        double den = look.x * nx + look.y * ny + look.z * nz;
         if (den > -1.0E-4) return null; // looking at the back or parallel
 
         Vec3 c = w.position();
-        double t = ((c.x - eye.x) * nx + (c.z - eye.z) * nz) / den;
+        double t = ((c.x - eye.x) * nx + (c.y - eye.y) * ny + (c.z - eye.z) * nz) / den;
         if (t < 0 || t > maxDist) return null;
 
         double hx = eye.x + look.x * t - c.x;
         double hy = eye.y + look.y * t - c.y;
         double hz = eye.z + look.z * t - c.z;
-        double lx = hx * rx + hz * rz;
-        double ly = hy;
+        double s = w.getRenderScale();
+        double lx = (hx * rx + hz * rz) / s;
+        double ly = (hx * ux + hy * uy + hz * uz) / s;
 
         int rows = w.getRows();
         float W = width(), H = height(rows);

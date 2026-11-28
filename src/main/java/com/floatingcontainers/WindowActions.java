@@ -21,6 +21,24 @@ import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 public final class WindowActions {
     private WindowActions() {}
 
+    /** Last size each player chose, so new windows open with it. */
+    private static final java.util.Map<java.util.UUID, Float> LAST_SCALE = new java.util.HashMap<>();
+
+    public static float lastScale(net.minecraft.world.entity.player.Player player) {
+        return LAST_SCALE.getOrDefault(player.getUUID(), 1.0f);
+    }
+
+    public static void rescale(ServerPlayer player, int entityId, int dir) {
+        Entity e = player.level().getEntity(entityId);
+        if (!(e instanceof FloatingWindowEntity w) || player.distanceToSqr(w) > 100.0) {
+            return;
+        }
+        float s = Math.round((w.getWindowScale() + 0.1f * Integer.signum(dir)) * 10.0f) / 10.0f;
+        w.setWindowScale(s);
+        LAST_SCALE.put(player.getUUID(), w.getWindowScale());
+    }
+
+
     public static void click(ServerPlayer player, int entityId, int target, int button, boolean shift) {
         Entity e = player.level().getEntity(entityId);
         if (!(e instanceof FloatingWindowEntity w) || player.distanceToSqr(w) > 64.0) {
