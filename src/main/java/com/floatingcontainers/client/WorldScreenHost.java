@@ -3,14 +3,19 @@ package com.floatingcontainers.client;
 import java.util.ArrayDeque;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 
 import net.minecraft.Util;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -36,6 +41,9 @@ public final class WorldScreenHost extends Screen {
     private final Vec3 baseAnchor;
     private final double autoScale;
     private final long openedAt = Util.getMillis();
+    /** Where the panel floats relative to the player, so it follows the player when they walk. */
+    private final Vec3 offsetFromPlayer;
+    private float partial = 0f;
 
     boolean failed = false;
     private boolean handedOver = false;
@@ -64,12 +72,18 @@ public final class WorldScreenHost extends Screen {
             double unit = WorldScreens.PIXEL * this.autoScale;
             this.baseAnchor = eye.add(right.scale(SIDE_OFFSET_UNITS * unit)).add(0.0, 0.2, 0.0);
         }
+        this.offsetFromPlayer = mc.player != null ? this.baseAnchor.subtract(mc.player.position()) : null;
     }
 
     /** Current centre of the panel in the world (with a very slight floating motion). */
     Vec3 anchor() {
         double bob = Math.sin((Util.getMillis() - openedAt) * 0.002) * 0.02;
-        return baseAnchor.add(0.0, bob, 0.0);
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 base = baseAnchor;
+        if (mc.player != null && offsetFromPlayer != null) {
+            base = mc.player.getPosition(partial).add(offsetFromPlayer);
+        }
+        return base.add(0.0, bob, 0.0);
     }
 
     /** 0.85 -> 1 while the panel pops open. */
@@ -99,10 +113,51 @@ public final class WorldScreenHost extends Screen {
     @Override
     public void tick() {
         inner.tick();
+        updateWalking();
+    }
+
+    // ---- walking while the screen is open ----------------------------------------------------------
+
+    /** True when a text box has the keyboard focus (typing must not move the player). */
+    private boolean isTyping() {
+        GuiEventListener f = inner.getFocused();
+        for (int i = 0; i < 4 && f != null; i++) {
+            if (f instanceof EditBox box) {
+                return box.isFocused();
+            }
+            if (f instanceof net.minecraft.client.gui.components.events.ContainerEventHandler c) {
+                f = c.getFocused();
+            } else {
+                break;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Normally the game stops reading the movement keys while a screen is open. Here the real state of the
+     * movement keys is copied to the game every tick, so the player can walk while using a crafting table, a
+     * chest and so on. (The server still closes the container if the player gets too far away.)
+     */
+    private void updateWalking() {
+        if (!(inner instanceof AbstractContainerScreen<?>)) return;
+        Minecraft mc = Minecraft.getInstance();
+        boolean typing = isTyping();
+        long window = mc.getWindow().getWindow();
+        KeyMapping[] keys = {
+                mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight,
+                mc.options.keyJump, mc.options.keySprint, mc.options.keyShift};
+        for (KeyMapping k : keys) {
+            InputConstants.Key key = k.getKey();
+            if (key.getType() != InputConstants.Type.KEYSYM) continue;
+            boolean down = !typing && InputConstants.isKeyDown(window, key.getValue());
+            KeyMapping.set(key, down);
+        }
     }
 
     @Override
     public void removed() {
+        updateWalking();
         if (!handedOver) {
             inner.removed();
         }
@@ -122,6 +177,7 @@ public final class WorldScreenHost extends Screen {
     void renderOffscreen(float partialTick) {
         if (failed) return;
         Minecraft mc = Minecraft.getInstance();
+        this.partial = partialTick;
 
         double[] p = cursor();
         int mx = p != null ? (int) Math.floor(p[0]) : -10000;
