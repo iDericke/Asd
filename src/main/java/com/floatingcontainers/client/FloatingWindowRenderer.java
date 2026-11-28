@@ -1,0 +1,144 @@
+package com.floatingcontainers.client;
+
+import java.util.List;
+
+import org.joml.Matrix4f;
+
+import com.floatingcontainers.FloatingWindowEntity;
+import com.floatingcontainers.WindowGeometry;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+
+public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity> {
+    private static final String[] LABELS = {"Az", "\u2193", "\u2191", "x"};
+
+    public FloatingWindowRenderer(EntityRendererProvider.Context context) {
+        super(context);
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(FloatingWindowEntity entity) {
+        return ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    }
+
+    @Override
+    public boolean shouldRender(FloatingWindowEntity entity, Frustum frustum, double x, double y, double z) {
+        return true; // the entity's hitbox is tiny, but the window is big
+    }
+
+    @Override
+    public void render(FloatingWindowEntity entity, float entityYaw, float partialTick,
+                       PoseStack ps, MultiBufferSource buffer, int packedLight) {
+        Minecraft mc = Minecraft.getInstance();
+        int rows = entity.getRows();
+        float W = WindowGeometry.width();
+        float H = WindowGeometry.height(rows);
+
+        int hover = Integer.MIN_VALUE;
+        LocalPlayer player = mc.player;
+        if (player != null) {
+            WindowGeometry.Hit hit = WindowGeometry.raycast(entity,
+                    player.getEyePosition(partialTick), player.getViewVector(partialTick), 5.0);
+            if (hit != null) hover = hit.target();
+        }
+        int selected = entity.getSelected();
+
+        ps.pushPose();
+        ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
+
+        VertexConsumer vc = buffer.getBuffer(RenderType.leash());
+
+        // frame and background
+        rect(ps, vc, -W / 2 - 0.015f, -H / 2 - 0.015f, W / 2 + 0.015f, H / 2 + 0.015f, -0.004f, 0xFF2B2B2B);
+        rect(ps, vc, -W / 2, -H / 2, W / 2, H / 2, 0.0f, 0xFFC6C6C6);
+
+        // buttons
+        float by = WindowGeometry.buttonY(rows);
+        for (int b = 0; b < WindowGeometry.BUTTONS; b++) {
+            float bx = WindowGeometry.buttonX(b);
+            int color = hover == -(b + 1) ? 0xFFA8A8FF : 0xFF6E6E6E;
+            rect(ps, vc, bx - WindowGeometry.BTN / 2, by - 0.07f, bx + WindowGeometry.BTN / 2, by + 0.07f, 0.003f, color);
+        }
+
+        // slots
+        float half = WindowGeometry.SLOT / 2 - 0.006f;
+        for (int i = 0; i < rows * WindowGeometry.COLS; i++) {
+            float sx = WindowGeometry.slotX(i);
+            float sy = WindowGeometry.slotY(i, rows);
+            int color = i == selected ? 0xFF55CC55 : (i == hover ? 0xFFB4B4FF : 0xFF8B8B8B);
+            rect(ps, vc, sx - half, sy - half, sx + half, sy + half, 0.003f, color);
+        }
+
+        // button labels
+        Font font = mc.font;
+        for (int b = 0; b < WindowGeometry.BUTTONS; b++) {
+            drawText(ps, buffer, font, LABELS[b], WindowGeometry.buttonX(b), by, 0.02f, 0.0085f, true, 0xFFFFFFFF);
+        }
+
+        // items and counts
+        List<ItemStack> items = entity.clientItems;
+        for (int i = 0; i < rows * WindowGeometry.COLS && i < items.size(); i++) {
+            ItemStack stack = items.get(i);
+            if (stack.isEmpty()) continue;
+            float sx = WindowGeometry.slotX(i);
+            float sy = WindowGeometry.slotY(i, rows);
+
+            ps.pushPose();
+            ps.translate(sx, sy, 0.02f);
+            float s = 0.15f;
+            ps.scale(s, s, s * 0.2f);
+            mc.getItemRenderer().renderStatic(stack, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT,
+                    OverlayTexture.NO_OVERLAY, ps, buffer, entity.level(), i);
+            ps.popPose();
+
+            if (stack.getCount() > 1) {
+                String txt = Integer.toString(stack.getCount());
+                float ts = 0.0075f;
+                ps.pushPose();
+                ps.translate(sx + WindowGeometry.SLOT / 2 - 0.015f, sy - WindowGeometry.SLOT / 2 + 0.012f, 0.05f);
+                ps.scale(ts, -ts, ts);
+                font.drawInBatch(txt, -font.width(txt), -8f, 0xFFFFFFFF, true, ps.last().pose(), buffer,
+                        Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+                ps.popPose();
+            }
+        }
+
+        ps.popPose();
+    }
+
+    private static void drawText(PoseStack ps, MultiBufferSource buffer, Font font, String text,
+                                 float x, float y, float z, float scale, boolean center, int color) {
+        ps.pushPose();
+        ps.translate(x, y, z);
+        ps.scale(scale, -scale, scale);
+        float tx = center ? -font.width(text) / 2.0f : 0f;
+        font.drawInBatch(text, tx, -4f, color, false, ps.last().pose(), buffer,
+                Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        ps.popPose();
+    }
+
+    private static void rect(PoseStack ps, VertexConsumer vc, float x0, float y0, float x1, float y1, float z, int argb) {
+        Matrix4f m = ps.last().pose();
+        int a = argb >>> 24 & 255, r = argb >>> 16 & 255, g = argb >>> 8 & 255, b = argb & 255;
+        int light = LightTexture.FULL_BRIGHT;
+        vc.addVertex(m, x0, y0, z).setColor(r, g, b, a).setLight(light);
+        vc.addVertex(m, x1, y0, z).setColor(r, g, b, a).setLight(light);
+        vc.addVertex(m, x1, y1, z).setColor(r, g, b, a).setLight(light);
+        vc.addVertex(m, x0, y1, z).setColor(r, g, b, a).setLight(light);
+    }
+}

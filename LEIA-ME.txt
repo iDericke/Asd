@@ -1,0 +1,26 @@
+FLOATING CONTAINERS - NeoForge 1.21.1
+=====================================
+
+COMO USAR NO JOGO
+- Agache (Shift) e clique com o botao direito, com a MAO VAZIA, em um bau, barril ou shulker box.
+- Uma janela flutua na sua frente. Mire nos slots e clique:
+    Botao esquerdo        : seleciona um slot; clique em outro para mover/juntar/trocar
+    Botao direito         : pega o item da janela para a mao / coloca o item da mao no slot
+    Shift + clique        : move o item do slot para o seu inventario (ou da mao para o slot vazio)
+- Botoes no topo da janela:
+    Az : organiza    ↓ : pega tudo    ↑ : guarda tudo    x : fecha
+    (com Shift: so move itens que o destino ja tem)
+- Agachar + clique direito no bau de novo tambem fecha a janela.
+
+COMO GERAR O .JAR (sem instalar nada)
+1. Crie uma conta gratis em https://github.com
+2. Clique em "New repository", de um nome (ex: floating-containers), deixe Public, e crie.
+3. Na pagina do repositorio clique em "uploading an existing file".
+4. Extraia este zip no seu computador e ARRASTE O CONTEUDO da pasta (nao o zip) para o GitHub.
+   Importante: a pasta ".github" precisa subir junto (ela e oculta no Mac/Linux).
+5. Clique em "Commit changes".
+6. Va na aba "Actions". O GitHub vai compilar sozinho (leva 3 a 6 minutos).
+7. Quando ficar verde, clique na execucao, role ate "Artifacts" e baixe "floating-containers-mod".
+8. Dentro do zip baixado esta o .jar. Coloque na pasta "mods" do Minecraft 1.21.1 com NeoForge.
+
+Se ficar vermelho (erro), abra a execucao, copie o texto do erro e mande para o Claude.

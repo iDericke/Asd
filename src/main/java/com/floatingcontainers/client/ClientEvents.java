@@ -1,0 +1,69 @@
+package com.floatingcontainers.client;
+
+import com.floatingcontainers.FloatingContainers;
+import com.floatingcontainers.FloatingWindowEntity;
+import com.floatingcontainers.WindowGeometry;
+import com.floatingcontainers.network.ClickPayload;
+
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+public class ClientEvents {
+    private static long lastClick = 0;
+
+    @EventBusSubscriber(modid = FloatingContainers.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static class ModBus {
+        @SubscribeEvent
+        public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+            event.registerEntityRenderer(FloatingContainers.WINDOW.get(), FloatingWindowRenderer::new);
+        }
+    }
+
+    @EventBusSubscriber(modid = FloatingContainers.MODID, value = Dist.CLIENT)
+    public static class GameBus {
+        /** Clicking (attack or use key) while looking at a window sends the click to the server. */
+        @SubscribeEvent
+        public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
+            if (!event.isAttack() && !event.isUseItem()) return;
+
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player == null || mc.level == null || mc.screen != null) return;
+
+            Vec3 eye = player.getEyePosition();
+            Vec3 look = player.getLookAngle();
+
+            FloatingWindowEntity bestWindow = null;
+            WindowGeometry.Hit best = null;
+            for (FloatingWindowEntity w : mc.level.getEntitiesOfClass(
+                    FloatingWindowEntity.class, player.getBoundingBox().inflate(8.0))) {
+                WindowGeometry.Hit hit = WindowGeometry.raycast(w, eye, look, 5.0);
+                if (hit != null && (best == null || hit.distance() < best.distance())) {
+                    best = hit;
+                    bestWindow = w;
+                }
+            }
+            if (best == null) return;
+
+            event.setCanceled(true);
+            event.setSwingHand(false);
+
+            long now = Util.getMillis();
+            if (now - lastClick < 120) return;
+            lastClick = now;
+
+            if (best.target() != WindowGeometry.NONE) {
+                PacketDistributor.sendToServer(new ClickPayload(
+                        bestWindow.getId(), best.target(), event.isAttack() ? 0 : 1, player.isShiftKeyDown()));
+            }
+        }
+    }
+}

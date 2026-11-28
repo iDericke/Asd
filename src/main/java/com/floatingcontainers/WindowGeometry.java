@@ -1,0 +1,81 @@
+package com.floatingcontainers;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Layout of the floating window and ray picking. Shared by the renderer, the client clicks and the server. */
+public final class WindowGeometry {
+    public static final int COLS = 9;
+    public static final float SLOT = 0.19f;
+    public static final float PAD = 0.06f;
+    public static final float HEADER = 0.17f;
+    public static final float BTN = 0.16f;
+    public static final int BUTTONS = 4; // 0 = sort, 1 = take all, 2 = store all, 3 = close
+    /** The ray hit the panel but not a slot or button. */
+    public static final int NONE = Integer.MAX_VALUE;
+
+    private WindowGeometry() {}
+
+    public record Hit(double distance, int target) {}
+
+    public static float width() {
+        return COLS * SLOT + 2 * PAD;
+    }
+
+    public static float height(int rows) {
+        return rows * SLOT + HEADER + 2 * PAD;
+    }
+
+    public static float slotX(int i) {
+        return -width() / 2 + PAD + (i % COLS + 0.5f) * SLOT;
+    }
+
+    public static float slotY(int i, int rows) {
+        return height(rows) / 2 - PAD - HEADER - (i / COLS + 0.5f) * SLOT;
+    }
+
+    public static float buttonX(int b) {
+        return -width() / 2 + PAD + (b + 0.5f) * (BTN + 0.01f);
+    }
+
+    public static float buttonY(int rows) {
+        return height(rows) / 2 - PAD - HEADER / 2;
+    }
+
+    /** Returns what the player is looking at on the window, or null if the ray misses the panel. */
+    public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist) {
+        double theta = Math.toRadians(w.getYRot());
+        double nx = Math.sin(theta), nz = Math.cos(theta); // normal (points to the viewer)
+        double rx = Math.cos(theta), rz = -Math.sin(theta); // panel "right" vector
+
+        double den = look.x * nx + look.z * nz;
+        if (den > -1.0E-4) return null; // looking at the back or parallel
+
+        Vec3 c = w.position();
+        double t = ((c.x - eye.x) * nx + (c.z - eye.z) * nz) / den;
+        if (t < 0 || t > maxDist) return null;
+
+        double hx = eye.x + look.x * t - c.x;
+        double hy = eye.y + look.y * t - c.y;
+        double hz = eye.z + look.z * t - c.z;
+        double lx = hx * rx + hz * rz;
+        double ly = hy;
+
+        int rows = w.getRows();
+        float W = width(), H = height(rows);
+        if (Math.abs(lx) > W / 2 || Math.abs(ly) > H / 2) return null;
+
+        // buttons
+        for (int b = 0; b < BUTTONS; b++) {
+            if (Math.abs(lx - buttonX(b)) <= BTN / 2 && Math.abs(ly - buttonY(rows)) <= HEADER / 2) {
+                return new Hit(t, -(b + 1));
+            }
+        }
+        // slots
+        double col = Math.floor((lx + W / 2 - PAD) / SLOT);
+        double row = Math.floor((H / 2 - PAD - HEADER - ly) / SLOT);
+        if (col >= 0 && col < COLS && row >= 0 && row < rows) {
+            return new Hit(t, (int) (row * COLS + col));
+        }
+        return new Hit(t, NONE);
+    }
+}
