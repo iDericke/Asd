@@ -55,7 +55,7 @@ public final class WorldScreens {
     /** World size of one GUI unit, in blocks, before the automatic and the manual (Ctrl + wheel) scaling. */
     public static final double PIXEL = 0.0075;
     /** Part of the visible height that the virtual screen takes up when it opens. */
-    private static final double FIT = 0.7;
+    private static final double FIT = 0.55;
 
     public static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(FloatingContainers.MODID, "world_screen");
@@ -192,7 +192,8 @@ public final class WorldScreens {
         Vec3 cam = event.getCamera().getPosition();
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
-        ps.translate(host.anchor.x - cam.x, host.anchor.y - cam.y, host.anchor.z - cam.z);
+        Vec3 anchor = host.anchor();
+        ps.translate(anchor.x - cam.x, anchor.y - cam.y, anchor.z - cam.z);
         ps.mulPose(bb.rotation());
 
         float hw = (float) (VW * host.worldPixel() / 2.0);
@@ -200,7 +201,8 @@ public final class WorldScreens {
         Matrix4f m = ps.last().pose();
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        RenderType type = RenderType.textSeeThrough(TEXTURE);
+        // with depth test: the panel is a real object in the world
+        RenderType type = RenderType.text(TEXTURE);
         VertexConsumer vc = buffers.getBuffer(type);
         // the texture is upside down: its top row is at v = 1
         vertex(vc, m, -hw, -hh, 0f, 0f);
@@ -223,9 +225,10 @@ public final class WorldScreens {
         Vec3 n = bb.basis().normal();
         double den = aim.dir().dot(n);
         if (Math.abs(den) < 1.0E-4) return null;
-        double t = host.anchor.subtract(aim.origin()).dot(n) / den;
+        Vec3 anchor = host.anchor();
+        double t = anchor.subtract(aim.origin()).dot(n) / den;
         if (t < 0) return null;
-        Vec3 d = aim.origin().add(aim.dir().scale(t)).subtract(host.anchor);
+        Vec3 d = aim.origin().add(aim.dir().scale(t)).subtract(anchor);
         double lx = d.dot(bb.basis().right());
         double ly = d.dot(bb.basis().up());
 

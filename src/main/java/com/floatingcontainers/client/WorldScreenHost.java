@@ -7,6 +7,7 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,14 +23,19 @@ import org.joml.Matrix4f;
 public final class WorldScreenHost extends Screen {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final double DEFAULT_DISTANCE = 1.8;
+    /** Under this distance the camera counts as first person. */
+    private static final double FIRST_PERSON_DISTANCE = 3.0;
+    /** How far to the side of the player the panel floats, in GUI units (about half of an inventory + margin). */
+    private static final double SIDE_OFFSET_UNITS = 108.0;
 
     /** True while the real screen is being drawn into the texture. */
     static volatile boolean rendering = false;
 
     final Screen inner;
-    /** Centre of the panel in the world (fixed when the screen opens). */
-    final Vec3 anchor;
+    /** Where the panel floats in the world (fixed when the screen opens; it only bobs a little). */
+    private final Vec3 baseAnchor;
     private final double autoScale;
+    private final long openedAt = Util.getMillis();
 
     boolean failed = false;
     private boolean handedOver = false;
@@ -43,16 +49,38 @@ public final class WorldScreenHost extends Screen {
         IsoCompat.Billboard bb = IsoCompat.cameraBillboard(mc);
         Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
         Vec3 look = bb.basis().normal().scale(-1.0);
-        // put the panel in the middle of the view, at the depth of the player
-        double d = mc.player != null ? mc.player.getEyePosition().subtract(camPos).dot(look) : 0.0;
-        if (d < DEFAULT_DISTANCE) d = DEFAULT_DISTANCE;
-        this.anchor = camPos.add(look.scale(d));
-        this.autoScale = WorldScreens.autoScale(d);
+        Vec3 right = bb.basis().right();
+        Vec3 eye = mc.player != null ? mc.player.getEyePosition() : camPos.add(look.scale(DEFAULT_DISTANCE));
+
+        if (eye.distanceTo(camPos) < FIRST_PERSON_DISTANCE) {
+            // first person: floats in front of the player's eyes
+            this.autoScale = WorldScreens.autoScale(DEFAULT_DISTANCE);
+            this.baseAnchor = camPos.add(look.scale(DEFAULT_DISTANCE));
+        } else {
+            // camera far away (isometric / third person): floats next to the player, at the player's depth,
+            // so it is a real object of the world that the terrain and entities can pass in front of
+            double depth = Math.max(DEFAULT_DISTANCE, eye.subtract(camPos).dot(look));
+            this.autoScale = WorldScreens.autoScale(depth);
+            double unit = WorldScreens.PIXEL * this.autoScale;
+            this.baseAnchor = eye.add(right.scale(SIDE_OFFSET_UNITS * unit)).add(0.0, 0.2, 0.0);
+        }
+    }
+
+    /** Current centre of the panel in the world (with a very slight floating motion). */
+    Vec3 anchor() {
+        double bob = Math.sin((Util.getMillis() - openedAt) * 0.002) * 0.02;
+        return baseAnchor.add(0.0, bob, 0.0);
+    }
+
+    /** 0.85 -> 1 while the panel pops open. */
+    private double openScale() {
+        double p = Math.min(1.0, (Util.getMillis() - openedAt) / 160.0);
+        return 0.85 + 0.15 * (1.0 - (1.0 - p) * (1.0 - p));
     }
 
     /** World size, in blocks, of one GUI unit of the virtual screen. */
     double worldPixel() {
-        return WorldScreens.PIXEL * autoScale * WorldScreens.userScale;
+        return WorldScreens.PIXEL * autoScale * WorldScreens.userScale * openScale();
     }
 
     private double[] cursor() {
