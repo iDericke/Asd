@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.joml.Matrix4f;
@@ -165,6 +166,14 @@ public final class WorldScreens {
     public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
         if (event.getScreen() instanceof WorldScreenHost host) {
             host.renderOffscreen(event.getPartialTick());
+        }
+    }
+
+    /** The block outline would be drawn on top of the panel, so it is hidden while a screen is open. */
+    @SubscribeEvent
+    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
+        if (Minecraft.getInstance().screen instanceof WorldScreenHost) {
+            event.setCanceled(true);
         }
     }
 

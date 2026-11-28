@@ -1,5 +1,7 @@
 package com.floatingcontainers.client;
 
+import java.util.ArrayDeque;
+
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -119,6 +121,7 @@ public final class WorldScreenHost extends Screen {
                     "Could not draw a container screen into the world, using the normal screen instead", ex);
         } finally {
             rendering = false;
+            RenderSystem.disableScissor();
             WorldScreens.restoreBlur(mc, oldBlur);
             RenderSystem.setProjectionMatrix(savedProjection, VertexSorting.ORTHOGRAPHIC_Z);
             main.bindWrite(true);
@@ -141,6 +144,42 @@ public final class WorldScreenHost extends Screen {
 
         VirtualGuiGraphics(Minecraft mc, MultiBufferSource.BufferSource buffers) {
             super(mc, buffers);
+        }
+
+        // Clipping rectangles (lists, scroll areas): the game computes them for the real window, but we draw into
+        // a smaller texture, so they are recomputed here in the texture's own pixels.
+        private final ArrayDeque<int[]> scissors = new ArrayDeque<>();
+
+        @Override
+        public void enableScissor(int x1, int y1, int x2, int y2) {
+            super.enableScissor(x1, y1, x2, y2);
+            int[] r = {x1, y1, x2, y2};
+            int[] top = scissors.peek();
+            if (top != null) {
+                r = new int[] {Math.max(top[0], x1), Math.max(top[1], y1), Math.min(top[2], x2), Math.min(top[3], y2)};
+            }
+            scissors.push(r);
+            applyOwnScissor();
+        }
+
+        @Override
+        public void disableScissor() {
+            super.disableScissor();
+            if (!scissors.isEmpty()) scissors.pop();
+            applyOwnScissor();
+        }
+
+        private void applyOwnScissor() {
+            this.flush();
+            int[] r = scissors.peek();
+            if (r == null) {
+                RenderSystem.disableScissor();
+                return;
+            }
+            int ss = WorldScreens.SS;
+            int w = Math.max(0, r[2] - r[0]);
+            int h = Math.max(0, r[3] - r[1]);
+            RenderSystem.enableScissor(r[0] * ss, (WorldScreens.VH - r[3]) * ss, w * ss, h * ss);
         }
 
         public int guiWidth() {
