@@ -64,12 +64,16 @@ public final class WindowGeometry {
 
     /** Same, with an explicit panel orientation (used when the window is turned towards the camera). */
     public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist, Basis basis) {
+        return raycast(w, eye, look, maxDist, basis, w.position());
+    }
+
+    /** Same, with the panel centre given explicitly (the camera-facing window is lifted above the entity). */
+    public static Hit raycast(FloatingWindowEntity w, Vec3 eye, Vec3 look, double maxDist, Basis basis, Vec3 c) {
         Vec3 r = basis.right(), u = basis.up(), n = basis.normal();
 
         double den = look.dot(n);
         if (den > -1.0E-4) return null; // looking at the back or parallel
 
-        Vec3 c = w.position();
         double t = ((c.x - eye.x) * n.x + (c.y - eye.y) * n.y + (c.z - eye.z) * n.z) / den;
         if (t < 0 || t > maxDist) return null;
 

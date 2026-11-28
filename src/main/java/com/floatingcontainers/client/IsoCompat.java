@@ -1,6 +1,7 @@
 package com.floatingcontainers.client;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -42,6 +43,11 @@ public final class IsoCompat {
     private static boolean resolved = false;
     private static boolean modLoaded = false;
     private static Field enabledField = null;
+    private static Field noMouseField = null;
+    private static Method getZoomMethod = null;
+
+    /** The camera-facing window is lifted this many blocks so the ground does not cut its lower rows. */
+    public static final double ISO_LIFT = 0.7;
 
     // Projection matrix seen while the world was drawn (updated by the renderer every frame).
     private static boolean projValid = false;
@@ -62,7 +68,8 @@ public final class IsoCompat {
 
         /** What this ray hits on the given window, or null. */
         public WindowGeometry.Hit raycast(FloatingWindowEntity w) {
-            return WindowGeometry.raycast(w, origin, dir, maxDist, basisFor(w));
+            Vec3 center = billboard != null ? w.position().add(0.0, ISO_LIFT, 0.0) : w.position();
+            return WindowGeometry.raycast(w, origin, dir, maxDist, basisFor(w), center);
         }
     }
 
@@ -77,6 +84,16 @@ public final class IsoCompat {
                 if (modLoaded) {
                     Class<?> c = Class.forName(ISO_MOD_CLASS, true, IsoCompat.class.getClassLoader());
                     enabledField = c.getField("enabled");
+                    try {
+                        getZoomMethod = c.getMethod("getZoom");
+                    } catch (Throwable ignored) {
+                        getZoomMethod = null;
+                    }
+                    try {
+                        noMouseField = c.getField("noMouse");
+                    } catch (Throwable ignored) {
+                        noMouseField = null;
+                    }
                 }
             } catch (Throwable t) {
                 enabledField = null; // mod found but we cannot read its switch: assume it is on
@@ -88,6 +105,15 @@ public final class IsoCompat {
             return enabledField.getBoolean(null);
         } catch (Throwable t) {
             return true;
+        }
+    }
+
+    private static boolean isNoMouse() {
+        if (noMouseField == null) return false;
+        try {
+            return noMouseField.getBoolean(null);
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -138,21 +164,38 @@ public final class IsoCompat {
         Vec3 up = bb.basis().up();
         Vec3 look = bb.basis().normal().scale(-1.0);
 
-        // Cursor position in [-1, 1]. With the mouse grabbed (no free cursor) the centre of the screen is used.
+        // Cursor position in [-1, 1]. The isometric mod keeps Minecraft's "mouse grabbed" flag ON even though
+        // the real cursor is free, so that flag cannot be used. Only a controller (noMouse) uses the centre.
         double nx = 0.0, ny = 0.0;
-        if (!mc.mouseHandler.isMouseGrabbed()) {
+        if (!isNoMouse()) {
             double sw = Math.max(1, mc.getWindow().getScreenWidth());
             double sh = Math.max(1, mc.getWindow().getScreenHeight());
             nx = mc.mouseHandler.xpos() / sw * 2.0 - 1.0;
             ny = 1.0 - mc.mouseHandler.ypos() / sh * 2.0;
         }
 
-        if (!projValid) {
-            return new Aim(camPos, look, ISO_REACH, bb);
+        double ox, oy;
+        boolean ortho = projOrtho;
+        if (projValid) {
+            ox = nx / projM00;
+            oy = ny / projM11;
+        } else {
+            // projection not seen yet: use the isometric mod's own orthographic formula (zoom * 2 half-height)
+            double halfH = 0.0;
+            try {
+                if (getZoomMethod != null) halfH = ((Number) getZoomMethod.invoke(null)).doubleValue() * 2.0;
+            } catch (Throwable ignored) {
+                halfH = 0.0;
+            }
+            if (halfH <= 0.0) {
+                return new Aim(camPos, look, ISO_REACH, bb);
+            }
+            double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+            ox = nx * halfH * aspect;
+            oy = ny * halfH;
+            ortho = true;
         }
-        double ox = nx / projM00;
-        double oy = ny / projM11;
-        if (projOrtho) {
+        if (ortho) {
             // parallel rays: same direction for every pixel, the origin slides over the camera plane
             Vec3 origin = camPos.add(right.scale(ox)).add(up.scale(oy));
             return new Aim(origin, look, ISO_REACH, bb);

@@ -72,6 +72,7 @@ public class FloatingWindowRenderer extends EntityRenderer<FloatingWindowEntity>
         IsoCompat.Billboard billboard = aim != null ? aim.billboard() : null;
         if (billboard != null) {
             // isometric camera: the window always faces the camera
+            ps.translate(0.0, IsoCompat.ISO_LIFT, 0.0);
             ps.mulPose(billboard.rotation());
         } else {
             ps.mulPose(Axis.YP.rotationDegrees(entity.getYRot()));
