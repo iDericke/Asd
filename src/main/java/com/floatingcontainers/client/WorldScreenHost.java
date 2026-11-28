@@ -1,0 +1,225 @@
+package com.floatingcontainers.client;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexSorting;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+/**
+ * The screen the game actually opens. It draws nothing on the 2D screen: the real container screen
+ * ({@link #inner}) is drawn into a texture and shown as a panel in the world (see {@link WorldScreens}).
+ * All input is converted from "cursor over the panel" to the virtual screen's coordinates and forwarded.
+ */
+public final class WorldScreenHost extends Screen {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    private static final double DEFAULT_DISTANCE = 1.8;
+
+    final AbstractContainerScreen<?> inner;
+    /** Centre of the panel in the world (fixed when the screen opens). */
+    final Vec3 anchor;
+    private final double autoScale;
+
+    boolean failed = false;
+    private boolean handedOver = false;
+    private double lastGx = -10000, lastGy = -10000;
+
+    public WorldScreenHost(AbstractContainerScreen<?> inner) {
+        super(inner.getTitle());
+        this.inner = inner;
+
+        Minecraft mc = Minecraft.getInstance();
+        IsoCompat.Billboard bb = IsoCompat.cameraBillboard(mc);
+        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 look = bb.basis().normal().scale(-1.0);
+        // put the panel in the middle of the view, at the depth of the player
+        double d = mc.player != null ? mc.player.getEyePosition().subtract(camPos).dot(look) : 0.0;
+        if (d < DEFAULT_DISTANCE) d = DEFAULT_DISTANCE;
+        this.anchor = camPos.add(look.scale(d));
+        this.autoScale = WorldScreens.autoScale(d);
+    }
+
+    /** World size, in blocks, of one GUI unit of the virtual screen. */
+    double worldPixel() {
+        return WorldScreens.PIXEL * autoScale * WorldScreens.userScale;
+    }
+
+    private double[] cursor() {
+        Minecraft mc = Minecraft.getInstance();
+        IsoCompat.Billboard bb = IsoCompat.cameraBillboard(mc);
+        return WorldScreens.hit(this, IsoCompat.cursorAim(mc, bb), bb);
+    }
+
+    // ---- life cycle --------------------------------------------------------------------------------
+
+    @Override
+    protected void init() {
+        inner.init(this.minecraft, WorldScreens.VW, WorldScreens.VH);
+    }
+
+    @Override
+    public void tick() {
+        inner.tick();
+    }
+
+    @Override
+    public void removed() {
+        if (!handedOver) {
+            inner.removed();
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    /** Nothing is drawn in 2D. */
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+
+    // ---- drawing the real screen into the texture ---------------------------------------------------
+
+    void renderOffscreen(float partialTick) {
+        if (failed) return;
+        Minecraft mc = Minecraft.getInstance();
+
+        double[] p = cursor();
+        int mx = p != null ? (int) Math.floor(p[0]) : -10000;
+        int my = p != null ? (int) Math.floor(p[1]) : -10000;
+
+        RenderTarget main = mc.getMainRenderTarget();
+        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        try {
+            TextureTarget t = WorldScreens.target();
+            t.setClearColor(0f, 0f, 0f, 0f);
+            t.clear(Minecraft.ON_OSX);
+            t.bindWrite(true);
+            RenderSystem.setProjectionMatrix(
+                    new Matrix4f().setOrtho(0f, WorldScreens.VW, WorldScreens.VH, 0f, 1000f, 21000f),
+                    VertexSorting.ORTHOGRAPHIC_Z);
+
+            GuiGraphics g = new VirtualGuiGraphics(mc, mc.renderBuffers().bufferSource());
+            inner.renderWithTooltip(g, mx, my, partialTick);
+            g.flush();
+        } catch (Throwable ex) {
+            failed = true;
+            LOGGER.error(
+                    "Could not draw a container screen into the world, using the normal screen instead", ex);
+        } finally {
+            RenderSystem.setProjectionMatrix(savedProjection, VertexSorting.ORTHOGRAPHIC_Z);
+            main.bindWrite(true);
+        }
+
+        if (failed) {
+            // fall back to the normal 2D screen
+            mc.execute(() -> {
+                handedOver = true;
+                WorldScreens.bypassOnce = true;
+                mc.setScreen(inner);
+            });
+        }
+    }
+
+    /** GuiGraphics for the virtual screen: its size is ours, and the dark overlay behind menus is skipped. */
+    private static final class VirtualGuiGraphics extends GuiGraphics {
+        private static final int OVERLAY_FROM = -1072689136;
+        private static final int OVERLAY_TO = -804253680;
+
+        VirtualGuiGraphics(Minecraft mc, MultiBufferSource.BufferSource buffers) {
+            super(mc, buffers);
+        }
+
+        public int guiWidth() {
+            return WorldScreens.VW;
+        }
+
+        public int guiHeight() {
+            return WorldScreens.VH;
+        }
+
+        @Override
+        public void fillGradient(int x1, int y1, int x2, int y2, int colorFrom, int colorTo) {
+            boolean overlay = x1 == 0 && y1 == 0 && x2 >= WorldScreens.VW && y2 >= WorldScreens.VH
+                    && colorFrom == OVERLAY_FROM && colorTo == OVERLAY_TO;
+            if (!overlay) {
+                super.fillGradient(x1, y1, x2, y2, colorFrom, colorTo);
+            }
+        }
+    }
+
+    // ---- input: converted to the virtual screen and forwarded ---------------------------------------
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        double[] p = cursor();
+        if (p == null) return false;
+        lastGx = p[0];
+        lastGy = p[1];
+        return inner.mouseClicked(p[0], p[1], button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        double[] p = cursor();
+        double gx = p != null ? p[0] : lastGx;
+        double gy = p != null ? p[1] : lastGy;
+        return inner.mouseReleased(gx, gy, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        double[] p = cursor();
+        double gx = p != null ? p[0] : lastGx;
+        double gy = p != null ? p[1] : lastGy;
+        double dx = gx - lastGx;
+        double dy = gy - lastGy;
+        lastGx = gx;
+        lastGy = gy;
+        return inner.mouseDragged(gx, gy, button, dx, dy);
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        double[] p = cursor();
+        if (p != null) {
+            lastGx = p[0];
+            lastGy = p[1];
+            inner.mouseMoved(p[0], p[1]);
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (Screen.hasControlDown()) {
+            // Ctrl + wheel: make the panel bigger or smaller
+            WorldScreens.userScale = Math.max(0.4, Math.min(3.0, WorldScreens.userScale * (scrollY > 0 ? 1.1 : 1.0 / 1.1)));
+            return true;
+        }
+        double[] p = cursor();
+        if (p == null) return false;
+        return inner.mouseScrolled(p[0], p[1], scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return inner.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        return inner.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        return inner.charTyped(codePoint, modifiers);
+    }
+}

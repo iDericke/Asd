@@ -35,3 +35,15 @@ COMO GERAR O .JAR (sem instalar nada)
 8. Dentro do zip baixado esta o .jar. Coloque na pasta "mods" do Minecraft 1.21.1 com NeoForge.
 
 Se ficar vermelho (erro), abra a execucao, copie o texto do erro e mande para o Claude.
+
+
+TODAS AS INTERFACES NO MUNDO (versao 1.2.0)
+- Qualquer tela de container do jogo (inventario, bancada, fornalha, bigorna, encantamento, aldeao, bau normal,
+  shulker, cavalo, funil... e telas de outros mods) agora abre como um painel flutuante virado para a camera.
+- A tela real do jogo e usada por baixo (nada foi reescrito): ela e desenhada numa textura e mostrada no mundo.
+  Cliques, shift+clique, arrastar, roda do mouse, teclado (E, ESC, numeros, Q, digitar na bigorna) funcionam como sempre.
+- Use o cursor do mouse sobre o painel. Ctrl + roda do mouse = aumenta/diminui o painel.
+- Funciona com e sem o Dungeons Perspective.
+- Para voltar as telas 2D normais: WorldScreens.ENABLED = false (client/WorldScreens.java).
+- Se algo der errado ao desenhar, o mod volta sozinho para a tela normal e registra o erro no log.
+- Nao inclui menus como pausa, opcoes e chat (continuam normais).

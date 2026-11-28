@@ -119,7 +119,6 @@ public final class IsoCompat {
 
     /** Called by the renderer while the world is drawn, so the click code knows the real projection. */
     public static void captureProjection() {
-        if (!isActive()) return;
         try {
             Matrix4f p = RenderSystem.getProjectionMatrix();
             projM00 = p.m00();
@@ -133,7 +132,17 @@ public final class IsoCompat {
 
     /** Camera-facing orientation, or null when the isometric view is not active. */
     public static Billboard billboard(Minecraft mc) {
-        if (!isActive()) return null;
+        return isActive() ? cameraBillboard(mc) : null;
+    }
+
+    /** Height of the visible world area, in blocks, at the given distance from the camera (-1 if unknown). */
+    public static double visibleWorldHeight(double depth) {
+        if (!projValid || projM11 == 0f) return -1.0;
+        return projOrtho ? 2.0 / projM11 : 2.0 * depth / projM11;
+    }
+
+    /** Camera-facing orientation, always (does not need the isometric mod). */
+    public static Billboard cameraBillboard(Minecraft mc) {
         Camera cam = mc.gameRenderer.getMainCamera();
         Vector3f look = new Vector3f(cam.getLookVector());
         Vector3f up = new Vector3f(cam.getUpVector());
@@ -157,7 +166,11 @@ public final class IsoCompat {
         if (bb == null) {
             return new Aim(player.getEyePosition(partialTick), player.getViewVector(partialTick), VANILLA_REACH, null);
         }
+        return cursorAim(mc, bb);
+    }
 
+    /** Ray from the camera through the mouse cursor (works with or without the isometric mod). */
+    public static Aim cursorAim(Minecraft mc, Billboard bb) {
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 camPos = cam.getPosition();
         Vec3 right = bb.basis().right();
